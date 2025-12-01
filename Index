@@ -1,0 +1,701 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <meta name="description" content="Calculate the equilibrium home price where buying equals renting. A free interactive Rent vs. Buy calculator tool.">
+    <title>Rent vs. Buy Equilibrium Calculator</title>
+    
+    <!-- Favicon (House Emoji) -->
+    <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🏠</text></svg>">
+
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    
+    <!-- Chart.js -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+    <!-- Font Awesome -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+
+    <!-- PWA Meta Tags -->
+    <meta name="theme-color" content="#2563EB">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+
+    <style>
+        /* Custom slider styling */
+        input[type=range]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            height: 16px;
+            width: 16px;
+            border-radius: 50%;
+            background: #2563EB;
+            cursor: pointer;
+            margin-top: -6px;
+        }
+        input[type=range]::-webkit-slider-runnable-track {
+            width: 100%;
+            height: 4px;
+            background: #E5E7EB;
+            border-radius: 2px;
+        }
+        
+        /* Hide scrollbar for clean mobile look but allow scroll */
+        .no-scrollbar::-webkit-scrollbar {
+            display: none;
+        }
+        .no-scrollbar {
+            -ms-overflow-style: none;
+            scrollbar-width: none;
+        }
+
+        body {
+            padding-bottom: 100px; /* Space for sticky footer */
+        }
+    </style>
+</head>
+<body class="bg-gray-50 text-gray-800 font-sans flex flex-col min-h-screen">
+
+    <!-- Header -->
+    <header class="bg-blue-600 text-white p-4 shadow-md sticky top-0 z-50">
+        <div class="max-w-4xl mx-auto flex justify-between items-center">
+            <h1 class="text-lg font-bold flex items-center"><i class="fa-solid fa-scale-balanced mr-2"></i> Rent vs. Buy</h1>
+            <button onclick="window.location.reload()" class="text-xs bg-blue-700 px-3 py-1.5 rounded hover:bg-blue-800 transition shadow-sm font-medium">Reset</button>
+        </div>
+    </header>
+
+    <main class="max-w-4xl mx-auto p-4 space-y-6 flex-grow w-full">
+
+        <!-- Result Overview Cards -->
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <!-- Equilibrium Price Card -->
+            <div class="bg-white p-5 rounded-xl shadow-sm border border-gray-100 relative overflow-hidden">
+                <div class="absolute top-0 left-0 w-2 h-full bg-blue-500"></div>
+                <h2 class="text-gray-500 text-sm font-semibold uppercase tracking-wider mb-1">Equilibrium Home Price</h2>
+                <div id="equilibriumPriceDisplay" class="text-3xl font-bold text-gray-900">$0</div>
+                <div id="cappedWarning" class="hidden mt-2 text-xs text-orange-600 font-bold flex items-center bg-orange-50 p-1 rounded">
+                    <i class="fa-solid fa-triangle-exclamation mr-1"></i> Capped by Budget
+                </div>
+                <p class="text-xs text-gray-400 mt-2">Buying below this price is mathematically cheaper than renting.</p>
+            </div>
+
+            <!-- Monthly Comparison -->
+            <div class="bg-white p-5 rounded-xl shadow-sm border border-gray-100">
+                <h2 class="text-gray-500 text-sm font-semibold uppercase tracking-wider mb-1">Monthly Payment</h2>
+                <div class="flex justify-between items-end">
+                    <div>
+                        <span class="text-2xl font-bold text-gray-900" id="monthlyPaymentDisplay">$0</span>
+                        <span class="text-xs text-gray-500 block">Mortgage + Tax + Maint</span>
+                    </div>
+                    <div class="text-right">
+                        <span class="text-sm font-bold text-gray-700 block">Vs. Rent</span>
+                        <span class="text-lg font-bold text-blue-600" id="currentRentDisplay">$0</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Input Section -->
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+            
+            <!-- Rent Settings -->
+            <div class="bg-white p-5 rounded-xl shadow-sm border border-gray-200">
+                <div class="flex items-center mb-4 text-blue-600">
+                    <i class="fa-solid fa-house-user mr-2"></i>
+                    <h3 class="font-bold">Rent Parameters</h3>
+                </div>
+                <div class="space-y-4">
+                    <div>
+                        <label class="block text-xs font-semibold text-gray-600 mb-1">Current Monthly Rent</label>
+                        <div class="relative">
+                            <span class="absolute left-3 top-2.5 text-gray-400">$</span>
+                            <input type="number" id="inputRent" inputmode="decimal" value="2000" class="calc-input w-full pl-7 pr-3 py-2 border rounded-lg focus:ring-2 focus:ring-blue-500 outline-none transition bg-gray-50">
+                        </div>
+                    </div>
+                    <div class="grid grid-cols-2 gap-4">
+                        <div>
+                            <label class="block text-xs font-semibold text-gray-600 mb-1">Annual Rent Inc. (%)</label>
+                            <input type="number" id="inputRentIncrease" inputmode="decimal" value="2.5" step="0.1" class="calc-input w-full px-3 py-2 border rounded-lg focus:ring-2 focus:ring-blue-500 outline-none bg-gray-50">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-semibold text-gray-600 mb-1">Horizon (Years)</label>
+                            <input type="number" id="inputYears" inputmode="numeric" value="5" class="calc-input w-full px-3 py-2 border rounded-lg focus:ring-2 focus:ring-blue-500 outline-none bg-gray-50">
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Mortgage Settings -->
+            <div class="bg-white p-5 rounded-xl shadow-sm border border-gray-200">
+                <div class="flex items-center mb-4 text-emerald-600">
+                    <i class="fa-solid fa-key mr-2"></i>
+                    <h3 class="font-bold">Buy Parameters</h3>
+                </div>
+                <div class="space-y-4">
+                    
+                    <!-- Down Payment Toggle -->
+                    <div>
+                        <div class="flex justify-between items-center mb-1">
+                            <label class="block text-xs font-semibold text-gray-600">Down Payment</label>
+                            <div class="flex bg-gray-200 rounded p-0.5">
+                                <button id="dpTypePercent" class="text-xs px-2 py-0.5 rounded shadow-sm bg-white text-gray-800 transition">Percent</button>
+                                <button id="dpTypeFixed" class="text-xs px-2 py-0.5 rounded text-gray-500 transition">Fixed $</button>
+                            </div>
+                        </div>
+                        <div class="relative">
+                            <span id="dpSymbol" class="absolute left-3 top-2.5 text-gray-400">%</span>
+                            <input type="number" id="inputDownPayment" inputmode="decimal" value="20" class="calc-input w-full pl-7 pr-3 py-2 border rounded-lg focus:ring-2 focus:ring-emerald-500 outline-none bg-gray-50">
+                        </div>
+                        <p class="text-[10px] text-gray-400 mt-1" id="cmhcNote">CMHC Insurance applies if DP < 20%</p>
+                    </div>
+
+                    <div class="grid grid-cols-2 gap-4">
+                        <div>
+                            <label class="block text-xs font-semibold text-gray-600 mb-1">Interest Rate (%)</label>
+                            <input type="number" id="inputRate" inputmode="decimal" value="5.0" step="0.01" class="calc-input w-full px-3 py-2 border rounded-lg focus:ring-2 focus:ring-emerald-500 outline-none bg-gray-50">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-semibold text-gray-600 mb-1">Amortization (Yrs)</label>
+                            <select id="inputAmortization" class="calc-input w-full px-3 py-2 border rounded-lg focus:ring-2 focus:ring-emerald-500 outline-none bg-gray-50">
+                                <option value="15">15 Years</option>
+                                <option value="20">20 Years</option>
+                                <option value="25" selected>25 Years</option>
+                                <option value="30">30 Years</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <div class="grid grid-cols-2 gap-4">
+                        <div>
+                            <label class="block text-xs font-semibold text-gray-600 mb-1">Prop Tax Rate (%)</label>
+                            <input type="number" id="inputTaxRate" inputmode="decimal" value="1.0" step="0.01" class="calc-input w-full px-3 py-2 border rounded-lg focus:ring-2 focus:ring-emerald-500 outline-none bg-gray-50">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-semibold text-gray-600 mb-1">Maint Fee ($/mo)</label>
+                            <input type="number" id="inputMaintenance" inputmode="decimal" value="400" class="calc-input w-full px-3 py-2 border rounded-lg focus:ring-2 focus:ring-emerald-500 outline-none bg-gray-50">
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Income & Budget Cap -->
+            <div class="bg-white p-5 rounded-xl shadow-sm border border-gray-200 lg:col-span-2">
+                <div class="flex items-center mb-4 text-purple-600">
+                    <i class="fa-solid fa-wallet mr-2"></i>
+                    <h3 class="font-bold">Affordability Check</h3>
+                </div>
+                <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+                    <div>
+                        <label class="block text-xs font-semibold text-gray-600 mb-1">Income 1 (Bi-Weekly)</label>
+                        <div class="relative">
+                            <span class="absolute left-3 top-2.5 text-gray-400">$</span>
+                            <input type="number" id="inputIncome1" inputmode="decimal" value="2500" class="calc-input w-full pl-7 pr-3 py-2 border rounded-lg focus:ring-2 focus:ring-purple-500 outline-none bg-gray-50">
+                        </div>
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-gray-600 mb-1">Income 2 (Bi-Weekly)</label>
+                        <div class="relative">
+                            <span class="absolute left-3 top-2.5 text-gray-400">$</span>
+                            <input type="number" id="inputIncome2" inputmode="decimal" value="0" class="calc-input w-full pl-7 pr-3 py-2 border rounded-lg focus:ring-2 focus:ring-purple-500 outline-none bg-gray-50">
+                        </div>
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-gray-600 mb-1">Max Budget Cap (%)</label>
+                        <input type="number" id="inputBudgetCap" inputmode="decimal" value="32" class="calc-input w-full px-3 py-2 border rounded-lg focus:ring-2 focus:ring-purple-500 outline-none bg-gray-50">
+                        <p class="text-[10px] text-gray-400 mt-1">Target % of Gross Monthly Income</p>
+                    </div>
+                </div>
+            </div>
+
+        </div>
+
+        <!-- Charts Section -->
+        <div class="bg-white p-4 rounded-xl shadow-sm border border-gray-200">
+            <h3 class="font-bold text-gray-700 mb-4">Financial Projections</h3>
+            <div class="h-64 w-full">
+                <canvas id="costChart"></canvas>
+            </div>
+            <div class="h-64 w-full mt-8">
+                <canvas id="equityChart"></canvas>
+            </div>
+        </div>
+
+        <!-- Detailed Breakdown Table -->
+        <div class="bg-white p-4 rounded-xl shadow-sm border border-gray-200 overflow-x-auto">
+            <h3 class="font-bold text-gray-700 mb-4">Yearly Breakdown</h3>
+            <table class="min-w-full text-xs text-right">
+                <thead class="bg-gray-100 text-gray-600 font-semibold border-b">
+                    <tr>
+                        <th class="px-3 py-2 text-left">Year</th>
+                        <th class="px-3 py-2">Total Rent Paid</th>
+                        <th class="px-3 py-2">Buy Unrecoverable</th>
+                        <th class="px-3 py-2 text-emerald-600">Home Equity</th>
+                    </tr>
+                </thead>
+                <tbody id="breakdownTableBody" class="divide-y divide-gray-100">
+                    <!-- JS fills this -->
+                </tbody>
+            </table>
+        </div>
+
+    </main>
+    
+    <!-- Website Footer -->
+    <footer class="bg-gray-100 text-center py-6 border-t border-gray-200 mb-[80px]">
+        <div class="max-w-4xl mx-auto px-4">
+            <p class="text-xs text-gray-500">
+                &copy; <script>document.write(new Date().getFullYear())</script> Rent vs. Buy Calculator. All rights reserved.
+            </p>
+            <p class="text-[10px] text-gray-400 mt-2">
+                Disclaimer: This tool is for informational purposes only and does not constitute financial advice. 
+                Calculations are estimates based on user input and standard assumptions.
+            </p>
+        </div>
+    </footer>
+
+    <!-- Sticky Footer -->
+    <div class="fixed bottom-0 left-0 w-full bg-white border-t border-gray-200 shadow-[0_-4px_6px_-1px_rgba(0,0,0,0.1)] p-4 z-40">
+        <div class="max-w-4xl mx-auto flex justify-between items-center">
+            <div>
+                <div class="text-[10px] text-gray-500 uppercase font-bold">Eq. Price</div>
+                <div id="stickyPrice" class="text-xl font-bold text-blue-600">$0</div>
+            </div>
+            <div class="text-right">
+                <div class="text-[10px] text-gray-500 uppercase font-bold">Total Equity</div>
+                <div id="stickyEquity" class="text-xl font-bold text-emerald-600">$0</div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Application Logic -->
+    <script>
+        // --- Configuration & State ---
+        let charts = { cost: null, equity: null };
+        let isDpFixed = false; // false = percentage, true = fixed dollar
+
+        // --- DOM Elements ---
+        const els = {
+            rent: document.getElementById('inputRent'),
+            rentInc: document.getElementById('inputRentIncrease'),
+            years: document.getElementById('inputYears'),
+            rate: document.getElementById('inputRate'),
+            amort: document.getElementById('inputAmortization'),
+            taxRate: document.getElementById('inputTaxRate'),
+            maint: document.getElementById('inputMaintenance'),
+            dpInput: document.getElementById('inputDownPayment'),
+            dpSymbol: document.getElementById('dpSymbol'),
+            dpTypePercent: document.getElementById('dpTypePercent'),
+            dpTypeFixed: document.getElementById('dpTypeFixed'),
+            inc1: document.getElementById('inputIncome1'),
+            inc2: document.getElementById('inputIncome2'),
+            budgetCap: document.getElementById('inputBudgetCap'),
+            
+            // Outputs
+            eqPrice: document.getElementById('equilibriumPriceDisplay'),
+            monthlyPay: document.getElementById('monthlyPaymentDisplay'),
+            currentRentDisp: document.getElementById('currentRentDisplay'),
+            cappedWarning: document.getElementById('cappedWarning'),
+            tableBody: document.getElementById('breakdownTableBody'),
+            stickyPrice: document.getElementById('stickyPrice'),
+            stickyEquity: document.getElementById('stickyEquity')
+        };
+
+        // --- Helper Functions ---
+        const formatCurrency = (num) => new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', maximumFractionDigits: 0 }).format(num);
+
+        function calculateMortgage(principal, annualRate, years) {
+            if (principal <= 0) return 0;
+            const r = annualRate / 100 / 12;
+            const n = years * 12;
+            if (r === 0) return principal / n;
+            return (principal * r * Math.pow(1 + r, n)) / (Math.pow(1 + r, n) - 1);
+        }
+
+        function getCMHCRate(loanToValuePct) {
+            // LTV is Loan Amount / Home Price * 100
+            // Down Payment % = 100 - LTV
+            // CMHC Rules (Standard Canada)
+            // If down payment is 20% or more (LTV <= 80), CMHC is 0
+            
+            const downPaymentPct = 100 - loanToValuePct;
+            
+            if (downPaymentPct >= 20) return 0;
+            if (downPaymentPct >= 15) return 2.80; // 15 - 19.99%
+            if (downPaymentPct >= 10) return 3.10; // 10 - 14.99%
+            if (downPaymentPct >= 5) return 4.00;  // 5 - 9.99%
+            return 4.00; // Below 5% usually not allowed, but cap at 4%
+        }
+
+        // --- Core Logic: Binary Search for Equilibrium ---
+        function calculate() {
+            // 1. Gather Inputs
+            const currentRent = parseFloat(els.rent.value) || 0;
+            const rentInc = parseFloat(els.rentInc.value) / 100 || 0;
+            const years = parseInt(els.years.value) || 5;
+            const rate = parseFloat(els.rate.value) || 0;
+            const amort = parseInt(els.amort.value) || 25;
+            const taxRate = parseFloat(els.taxRate.value) / 100 || 0;
+            const maint = parseFloat(els.maint.value) || 0;
+            const dpValue = parseFloat(els.dpInput.value) || 0;
+            
+            // Income Limits
+            const inc1 = parseFloat(els.inc1.value) || 0;
+            const inc2 = parseFloat(els.inc2.value) || 0;
+            const monthlyIncome = ((inc1 + inc2) * 26) / 12;
+            const budgetCapPct = parseFloat(els.budgetCap.value) / 100 || 1;
+            const maxMonthlyPayment = monthlyIncome * budgetCapPct;
+
+            // 2. Calculate Total Rent Cost (The Target to Match)
+            let totalRentCost = 0;
+            let yearlyRentData = [];
+            let r = currentRent;
+            for (let i = 1; i <= years; i++) {
+                let annualRent = r * 12;
+                totalRentCost += annualRent;
+                yearlyRentData.push({ year: i, rentPaid: totalRentCost });
+                r = r * (1 + rentInc);
+            }
+
+            // 3. Binary Search for Home Price
+            // We need to find Price P such that:
+            // Sum(Interest + Tax + Maint + CMHC_Amortized_Portion) ~= TotalRentCost
+            // *Correction*: Unrecoverable costs usually include transaction fees (closing costs), 
+            // but prompt specifies: Interest + Tax + Maintenance + CMHC fees.
+            
+            // Note: CMHC fee is added to loan principal. The "cost" is the full CMHC fee (lost equity immediately) OR the interest paid on it?
+            // "Unrecoverable" usually treats the CMHC premium itself as a sunk cost, plus the interest on the whole loan.
+            // However, typically in these calcs:
+            // Unrecoverable = Interest Paid + Property Tax Paid + Maintenance Paid.
+            // The CMHC premium is a sunk cost added to the loan, so it reduces equity. 
+            // To make "Total Unrecoverable" match "Total Rent", we should count the full CMHC fee as a cost occurring at t=0 or spread out?
+            // Standard Approach: The CMHC fee is a "Fee". So Cost = Sum(Interest) + Sum(Tax) + Sum(Maint) + CMHC_Fee_Total.
+
+            let low = 0;
+            let high = 10000000; // $10M cap
+            let equilibriumPrice = 0;
+            let finalStats = {};
+
+            for (let i = 0; i < 60; i++) { // 60 iterations is enough for precision to the cent
+                let mid = (low + high) / 2;
+                let price = mid;
+
+                // Determine Down Payment & Loan
+                let downPayment = 0;
+                if (isDpFixed) {
+                    downPayment = dpValue;
+                } else {
+                    downPayment = price * (dpValue / 100);
+                }
+
+                // Guard: Negative Loan
+                if (downPayment > price) {
+                    low = mid; // Needs to be more expensive to have a loan
+                    continue;
+                }
+
+                let loanToValuePct = ((price - downPayment) / price) * 100;
+                let cmhcRate = getCMHCRate(loanToValuePct);
+                let baseLoan = price - downPayment;
+                let cmhcPremium = baseLoan * (cmhcRate / 100);
+                let totalLoan = baseLoan + cmhcPremium;
+
+                // Monthly Mortgage Payment
+                let monthlyMortgage = calculateMortgage(totalLoan, rate, amort);
+                let monthlyTax = (price * taxRate) / 12;
+                let monthlyMaint = maint;
+                
+                // Calculate Unrecoverable Costs over 'years'
+                let totalUnrecoverable = 0;
+                
+                // CMHC is entirely unrecoverable. We count it immediately as a cost.
+                totalUnrecoverable += cmhcPremium; 
+
+                let currentLoanBalance = totalLoan;
+                let monthlyRate = rate / 100 / 12;
+
+                for (let m = 1; m <= years * 12; m++) {
+                    let interestPayment = currentLoanBalance * monthlyRate;
+                    let principalPayment = monthlyMortgage - interestPayment;
+                    
+                    // Update Unrecoverable
+                    totalUnrecoverable += interestPayment;
+                    totalUnrecoverable += monthlyTax;
+                    totalUnrecoverable += monthlyMaint;
+
+                    // Update Loan
+                    currentLoanBalance -= principalPayment;
+                }
+
+                if (totalUnrecoverable < totalRentCost) {
+                    // Buying is too cheap, Price needs to be higher to match rent costs
+                    low = mid;
+                } else {
+                    high = mid;
+                }
+                
+                equilibriumPrice = mid;
+                
+                // Store stats for the final iteration
+                finalStats = {
+                    monthlyPayment: monthlyMortgage + monthlyTax + monthlyMaint,
+                    totalLoan: totalLoan,
+                    finalEquity: price - currentLoanBalance, // Simple equity (Price - Remaining Loan). Ignoring appreciation for conservative estimate or add specific logic if implied? 
+                    // Prompt asks specifically to find price where costs match. Appreciation affects Net Worth, but "Unrecoverable Costs" implies a cashflow/sunk cost view. 
+                    // Usually Rent vs Buy includes appreciation. However, strictly "Unrecoverable" (Interest+Tax+Maint+CMHC) vs Rent is the requested metric.
+                };
+            }
+
+            // 4. Budget Cap Check
+            let isCapped = false;
+            if (finalStats.monthlyPayment > maxMonthlyPayment) {
+                // We need to reverse calculate price based on max payment
+                // This is complex due to CMHC tiers. Approximation:
+                // MaxPay = (Loan * factor) + (Price * TaxRate/12) + Maint
+                // Iterative reduction is safest/easiest given we have the binary search structure.
+                // Instead, let's just clamp the Price and recalculate stats.
+                
+                // Simple search for Max Affordable Price
+                let capLow = 0;
+                let capHigh = equilibriumPrice;
+                for(let j=0; j<40; j++) {
+                    let mid = (capLow + capHigh) / 2;
+                    let price = mid;
+                    let downPayment = isDpFixed ? dpValue : price * (dpValue / 100);
+                    if(downPayment > price) { capLow = mid; continue; }
+                    
+                    let baseLoan = price - downPayment;
+                    let ltv = (baseLoan/price)*100;
+                    let cmhc = baseLoan * (getCMHCRate(ltv)/100);
+                    let loan = baseLoan + cmhc;
+                    let pay = calculateMortgage(loan, rate, amort) + (price*taxRate/12) + maint;
+                    
+                    if(pay > maxMonthlyPayment) capHigh = mid;
+                    else capLow = mid;
+                }
+                equilibriumPrice = capLow;
+                isCapped = true;
+            }
+
+            // 5. Final Calculation for Display (Re-run logic one last time with final Price)
+            // Need to generate arrays for charts
+            let price = equilibriumPrice;
+            let downPayment = isDpFixed ? dpValue : price * (dpValue / 100);
+            let baseLoan = price - downPayment;
+            let ltv = (baseLoan > 0) ? (baseLoan/price)*100 : 0;
+            let cmhcPremium = baseLoan * (getCMHCRate(ltv)/100);
+            let totalLoan = baseLoan + cmhcPremium;
+            let monthlyMortgage = calculateMortgage(totalLoan, rate, amort);
+            let monthlyTax = (price * taxRate) / 12;
+            let monthlyMaint = maint;
+            let monthlyTotal = monthlyMortgage + monthlyTax + monthlyMaint;
+
+            let balance = totalLoan;
+            let cumUnrecoverable = cmhcPremium; // Start with CMHC cost
+            let cumRent = 0;
+            let cumEquity = downPayment; // Start with DP equity (minus CMHC technically, but usually we say Equity = Value - Debt. Value=Price. Debt=Base+CMHC. So Equity = Price - (Price-DP + CMHC) = DP - CMHC. 
+            // Let's use Equity = HomeValue (Constant) - LoanBalance.
+            
+            let chartLabels = [];
+            let dataRent = [];
+            let dataBuyUnrecoverable = [];
+            let dataEquity = [];
+            let dataCashflow = []; // Cumulative spend
+
+            let tableRows = "";
+            let r_curr = currentRent;
+            let cumCashflowBuy = downPayment; // Initial cash out
+
+            for(let y=1; y<=years; y++) {
+                let yearlyRent = r_curr * 12;
+                cumRent += yearlyRent;
+                r_curr *= (1+rentInc);
+
+                // Yearly Buy Loop
+                let yearlyInt = 0;
+                let yearlyPrinc = 0;
+                let yearlyTax = monthlyTax * 12;
+                let yearlyMaint = monthlyMaint * 12;
+
+                for(let m=0; m<12; m++) {
+                    let intPortion = balance * (rate/100/12);
+                    let princPortion = monthlyMortgage - intPortion;
+                    if (balance <= 0) { intPortion=0; princPortion=0; }
+                    
+                    yearlyInt += intPortion;
+                    yearlyPrinc += princPortion;
+                    balance -= princPortion;
+                }
+
+                cumUnrecoverable += (yearlyInt + yearlyTax + yearlyMaint);
+                cumCashflowBuy += (monthlyTotal * 12);
+                let currentEquity = price - balance; // Assuming 0% appreciation for the base model as per "Unrecoverable Cost" focus
+
+                chartLabels.push(`Year ${y}`);
+                dataRent.push(cumRent);
+                dataBuyUnrecoverable.push(cumUnrecoverable);
+                dataEquity.push(currentEquity);
+
+                // Table Row
+                tableRows += `
+                    <tr class="hover:bg-gray-50 transition">
+                        <td class="px-3 py-2 text-left font-medium text-gray-700">${y}</td>
+                        <td class="px-3 py-2">${formatCurrency(cumRent)}</td>
+                        <td class="px-3 py-2 text-orange-600">${formatCurrency(cumUnrecoverable)}</td>
+                        <td class="px-3 py-2 text-emerald-600 font-bold">${formatCurrency(currentEquity)}</td>
+                    </tr>
+                `;
+            }
+
+            // 6. Update UI
+            els.eqPrice.innerText = formatCurrency(price);
+            els.monthlyPay.innerText = formatCurrency(monthlyTotal);
+            els.currentRentDisp.innerText = formatCurrency(currentRent);
+            els.stickyPrice.innerText = formatCurrency(price);
+            els.stickyEquity.innerText = formatCurrency(price - balance);
+            els.tableBody.innerHTML = tableRows;
+
+            if(isCapped) {
+                els.cappedWarning.classList.remove('hidden');
+            } else {
+                els.cappedWarning.classList.add('hidden');
+            }
+
+            // 7. Update Charts
+            updateCharts(chartLabels, dataRent, dataBuyUnrecoverable, dataEquity, cumRent);
+        }
+
+        // --- Chart Logic ---
+        function updateCharts(labels, rentData, buyCostData, equityData, maxRent) {
+            // Chart 1: Cost Comparison
+            const ctxCost = document.getElementById('costChart').getContext('2d');
+            
+            if (charts.cost) charts.cost.destroy();
+
+            charts.cost = new Chart(ctxCost, {
+                type: 'line',
+                data: {
+                    labels: labels,
+                    datasets: [
+                        {
+                            label: 'Cumulative Rent Cost',
+                            data: rentData,
+                            borderColor: '#2563EB',
+                            backgroundColor: 'rgba(37, 99, 235, 0.1)',
+                            fill: true,
+                            tension: 0.3
+                        },
+                        {
+                            label: 'Buy Unrecoverable Costs',
+                            data: buyCostData,
+                            borderColor: '#DC2626', // Red
+                            borderDash: [5, 5],
+                            backgroundColor: 'rgba(220, 38, 38, 0.0)',
+                            fill: false,
+                            tension: 0.3
+                        }
+                    ]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    interaction: { mode: 'index', intersect: false },
+                    plugins: {
+                        legend: { position: 'bottom' },
+                        tooltip: {
+                            callbacks: {
+                                label: function(context) {
+                                    return context.dataset.label + ': ' + formatCurrency(context.parsed.y);
+                                }
+                            }
+                        }
+                    },
+                    scales: {
+                        y: {
+                            ticks: { callback: (value) => '$' + value/1000 + 'k' }
+                        }
+                    }
+                }
+            });
+
+            // Chart 2: Equity
+            const ctxEq = document.getElementById('equityChart').getContext('2d');
+            if (charts.equity) charts.equity.destroy();
+
+            charts.equity = new Chart(ctxEq, {
+                type: 'line',
+                data: {
+                    labels: labels,
+                    datasets: [{
+                        label: 'Home Equity Accumulated',
+                        data: equityData,
+                        borderColor: '#10B981', // Emerald
+                        backgroundColor: 'rgba(16, 185, 129, 0.1)',
+                        fill: true,
+                        tension: 0.3
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: { position: 'bottom' },
+                        tooltip: {
+                            callbacks: {
+                                label: function(context) {
+                                    return context.dataset.label + ': ' + formatCurrency(context.parsed.y);
+                                }
+                            }
+                        }
+                    },
+                    scales: {
+                        y: {
+                            ticks: { callback: (value) => '$' + value/1000 + 'k' }
+                        }
+                    }
+                }
+            });
+        }
+
+        // --- Event Handling ---
+        
+        // Input Listeners
+        const inputs = document.querySelectorAll('.calc-input');
+        inputs.forEach(input => {
+            input.addEventListener('input', calculate);
+        });
+
+        // Toggle Down Payment Type
+        function setDpType(type) {
+            isDpFixed = (type === 'fixed');
+            if (isDpFixed) {
+                els.dpTypeFixed.classList.remove('text-gray-500', 'bg-transparent');
+                els.dpTypeFixed.classList.add('bg-white', 'text-gray-800', 'shadow-sm');
+                
+                els.dpTypePercent.classList.add('text-gray-500', 'bg-transparent');
+                els.dpTypePercent.classList.remove('bg-white', 'text-gray-800', 'shadow-sm');
+                
+                els.dpSymbol.innerText = '$';
+                if (els.dpInput.value < 100) els.dpInput.value = 50000; // Default sensible value
+            } else {
+                els.dpTypePercent.classList.remove('text-gray-500', 'bg-transparent');
+                els.dpTypePercent.classList.add('bg-white', 'text-gray-800', 'shadow-sm');
+                
+                els.dpTypeFixed.classList.add('text-gray-500', 'bg-transparent');
+                els.dpTypeFixed.classList.remove('bg-white', 'text-gray-800', 'shadow-sm');
+                
+                els.dpSymbol.innerText = '%';
+                if (els.dpInput.value > 100) els.dpInput.value = 20; // Default sensible value
+            }
+            calculate();
+        }
+
+        els.dpTypePercent.addEventListener('click', () => setDpType('percent'));
+        els.dpTypeFixed.addEventListener('click', () => setDpType('fixed'));
+
+        // Init
+        calculate();
+
+    </script>
+</body>
+</html>
